@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -17,6 +19,8 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -50,6 +54,11 @@ class NativeVideoPlayerActivity : Activity() {
     private lateinit var shareButton: TextView
     private lateinit var volumeButton: TextView
     private lateinit var titleLabel: TextView
+    private lateinit var thumbnailScroll: HorizontalScrollView
+    private lateinit var thumbnailRow: LinearLayout
+    private val thumbnailCards = mutableListOf<FrameLayout>()
+    private val thumbnailImages = mutableListOf<ImageView>()
+    private var thumbnailUris: List<String> = emptyList()
     private lateinit var scaleDetector: ScaleGestureDetector
     private var pinchScale = 1f
     private var isPinching = false
@@ -175,7 +184,7 @@ class NativeVideoPlayerActivity : Activity() {
                             val newVolume = (gestureStartVolume + delta).coerceIn(0f, 1f)
                             controller?.volume = newVolume
                             volumeMuted = newVolume <= 0.001f
-                            if (::volumeButton.isInitialized) volumeButton.text = if (volumeMuted) "🔇" else "🔊"
+                            if (::volumeButton.isInitialized) volumeButton.text = if (volumeMuted) "🔇\nVolume" else "🔊\nVolume"
                             updateGestureIndicator(newVolume, activeSideGesture)
                         }
                     }
@@ -199,6 +208,7 @@ class NativeVideoPlayerActivity : Activity() {
         if (rawUri.isNullOrBlank()) { finish(); return }
         videoUri = Uri.parse(rawUri)
         videoTitle = intent.getStringExtra(EXTRA_TITLE) ?: videoUri?.lastPathSegment ?: "Video"
+        thumbnailUris = intent.getStringArrayListExtra(EXTRA_QUEUE_URIS).orEmpty().ifEmpty { listOf(rawUri) }
         val token = SessionToken(this, ComponentName(this, MerajPlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
         controllerFuture = future
@@ -261,10 +271,14 @@ class NativeVideoPlayerActivity : Activity() {
                         val current = mediaItem ?: return
                         videoUri = current.localConfiguration?.uri ?: runCatching { Uri.parse(current.mediaId) }.getOrNull()
                         videoTitle = current.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() } ?: videoUri?.lastPathSegment ?: "Video"
-                        runOnUiThread { titleLabel.text = videoTitle }
+                        runOnUiThread {
+                            titleLabel.text = videoTitle
+                            thumbnailCards.forEachIndexed { index, card -> card.background = thumbnailBorder(index == (controller?.currentMediaItemIndex ?: -1)) }
+                        }
                     }
                 }
                 listener = l; c.addListener(l)
+                loadQueueThumbnails()
                 handler.post(progress); showControls()
             } catch (e: Exception) {
                 android.util.Log.e("NiceMultimediaVideo", "Could not connect to shared MediaSession", e)
@@ -276,8 +290,8 @@ class NativeVideoPlayerActivity : Activity() {
     private fun buildControls() {
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(2), dp(8), dp(4))
-            background = null
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            background = panelBackground()
         }
         val top = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -315,27 +329,21 @@ class NativeVideoPlayerActivity : Activity() {
         top.background = null
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
-        // Transparent, balanced control row: previous immediately left of the centered Play/Pause,
-        // next immediately right. Remaining actions are distributed on both sides.
-        val middle = LinearLayout(this).apply { minimumHeight = dp(50); orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; weightSum = 2f }
+        // Dedicated main playback row: previous, large 5-second rewind, play/pause, forward, next.
+        val middle = LinearLayout(this).apply {
+            minimumHeight = dp(58); orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER; weightSum = 5f
+            background = toolBackground(); setPadding(dp(5), dp(3), dp(5), dp(3))
+        }
         fun makeIcon(icon: Int, action: () -> Unit): ImageButton = iconButton(icon, action).apply {
-            background = null
-            setColorFilter(Color.WHITE)
-            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = toolBackground(); setColorFilter(Color.WHITE)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        fun makeText(label: String, action: () -> Unit): TextView = compactTool(label, action).apply {
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            background = null
-            setPadding(dp(3), dp(5), dp(3), dp(5))
+        fun seekIcon(symbol: String, description: String, action: () -> Unit): TextView = compactTool(symbol, action).apply {
+            textSize = 26f; setTextColor(Color.WHITE); background = toolBackground()
+            contentDescription = description; minWidth = dp(48); minHeight = dp(48)
+            setPadding(dp(5), dp(4), dp(5), dp(4))
         }
-        val leftGroup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT }
-        val rewind = makeText("↶5") { controller?.let { it.seekTo((it.currentPosition - 5_000).coerceAtLeast(0)) } }
-        leftGroup.addView(rewind, LinearLayout.LayoutParams(dp(34), dp(48)))
-        fitButton = makeText("Fit") { toggleFit() }
-        leftGroup.addView(fitButton, LinearLayout.LayoutParams(dp(34), dp(48)))
-        rotateButton = makeText("↻") { toggleOrientation() }
-        leftGroup.addView(rotateButton, LinearLayout.LayoutParams(dp(34), dp(48)))
         val previousButton = makeIcon(android.R.drawable.ic_media_previous) {
             controller?.let { p ->
                 if (p.hasPreviousMediaItem()) p.seekToPreviousMediaItem()
@@ -343,43 +351,54 @@ class NativeVideoPlayerActivity : Activity() {
                 else Toast.makeText(this, "This is the first video in the queue", Toast.LENGTH_SHORT).show()
             } ?: Toast.makeText(this, "Player is not ready yet", Toast.LENGTH_SHORT).show()
         }
-        leftGroup.addView(previousButton, LinearLayout.LayoutParams(dp(40), dp(48)))
-        middle.addView(leftGroup, LinearLayout.LayoutParams(0, dp(48), 1f))
-
-        val rightGroup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT }
+        middle.addView(previousButton, LinearLayout.LayoutParams(0, dp(50), 1f))
+        val rewind = seekIcon("⟲", "Rewind 5 seconds") {
+            controller?.let { it.seekTo((it.currentPosition - 5_000).coerceAtLeast(0)) }
+        }
+        middle.addView(rewind, LinearLayout.LayoutParams(0, dp(50), 1f))
+        playButton = ImageButton(this).apply {
+            setImageResource(android.R.drawable.ic_media_play); setColorFilter(Color.WHITE)
+            background = primaryToolBackground(); setPadding(dp(9), dp(9), dp(9), dp(9))
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Play or pause"
+            setOnClickListener { controller?.let { if (it.isPlaying) it.pause() else it.play() }; showControls() }
+        }
+        middle.addView(playButton, LinearLayout.LayoutParams(0, dp(50), 1.15f))
+        val forward = seekIcon("⟳", "Forward 15 seconds") {
+            controller?.let { it.seekTo((it.currentPosition + 15_000).coerceAtMost(it.duration.takeIf { d -> d > 0 } ?: Long.MAX_VALUE)) }
+        }
+        middle.addView(forward, LinearLayout.LayoutParams(0, dp(50), 1f))
         val nextButton = makeIcon(android.R.drawable.ic_media_next) {
             controller?.let { p -> if (p.hasNextMediaItem()) p.seekToNextMediaItem() else Toast.makeText(this, "No next video in playback queue", Toast.LENGTH_SHORT).show() }
                 ?: Toast.makeText(this, "Player is not ready yet", Toast.LENGTH_SHORT).show()
         }
-        rightGroup.addView(nextButton, LinearLayout.LayoutParams(dp(40), dp(48)))
-        val forward = makeText("15↷") { controller?.let { it.seekTo((it.currentPosition + 15_000).coerceAtMost(it.duration.takeIf { d -> d > 0 } ?: Long.MAX_VALUE)) } }
-        rightGroup.addView(forward, LinearLayout.LayoutParams(dp(40), dp(48)))
-        lockButton = makeText("🔓") {
+        middle.addView(nextButton, LinearLayout.LayoutParams(0, dp(50), 1f))
+        controls.addView(middle, LinearLayout.LayoutParams(-1, dp(62)))
+
+        // Utility tools are intentionally separated from the main playback row.
+        val utilityRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = toolBackground(); setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+        fun utility(label: String, glyph: String, action: () -> Unit): TextView = compactTool("$glyph\n$label", action).apply {
+            textSize = 12f; setTextColor(Color.WHITE); maxLines = 2; minHeight = dp(48)
+            background = null; setPadding(dp(4), dp(4), dp(4), dp(4))
+            contentDescription = label
+        }
+        fitButton = utility("Display", "⛶") { toggleFit() }
+        volumeButton = utility("Volume", "🔊") { showVolumePicker() }
+        rotateButton = utility("Landscape", "▱") { toggleOrientation() }
+        lockButton = utility("Lock", "🔒") {
             locked = !locked
-            lockButton.text = if (locked) "🔒" else "🔓"
+            lockButton.text = if (locked) "🔒\nLock" else "🔓\nLock"
             lockButton.contentDescription = if (locked) "Unlock video controls" else "Lock video controls"
             setControlsLocked(locked)
             if (locked) { handler.removeCallbacks(hideControls); Toast.makeText(this, "Controls locked — tap lock to unlock", Toast.LENGTH_SHORT).show() }
             else { showControls(); Toast.makeText(this, "Controls unlocked", Toast.LENGTH_SHORT).show() }
         }
-        rightGroup.addView(lockButton, LinearLayout.LayoutParams(dp(40), dp(48)))
-        middle.addView(rightGroup, LinearLayout.LayoutParams(0, dp(48), 1f))
-
-        playButton = ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_media_play)
-            setColorFilter(Color.WHITE)
-            background = null
-            setPadding(dp(5), dp(5), dp(5), dp(5))
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            contentDescription = "Play or pause"
-            setOnClickListener { controller?.let { if (it.isPlaying) it.pause() else it.play() }; showControls() }
-        }
-        val playSize = dp(44)
-        middle.addView(playButton, 1, LinearLayout.LayoutParams(playSize, dp(48)))
-        controls.addView(middle, LinearLayout.LayoutParams(-1, dp(50)))
-        // Volume is deliberately removed from the button row; adjust it by swiping vertically on the right half.
-        volumeButton = compactTool("🔊") { showVolumePicker() }
-
+        listOf(fitButton, volumeButton, rotateButton, lockButton).forEach { utilityRow.addView(it, LinearLayout.LayoutParams(0, dp(54), 1f)) }
+        val utilitySpacing = LinearLayout.LayoutParams(-1, dp(56)); utilitySpacing.topMargin = dp(5)
+        controls.addView(utilityRow, utilitySpacing)
         val seekRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL }
         positionLabel = timeLabel("00:00"); seekRow.addView(positionLabel)
         seekBar = SeekBar(this).apply {
@@ -400,10 +419,95 @@ class NativeVideoPlayerActivity : Activity() {
         }
         seekRow.addView(seekBar, LinearLayout.LayoutParams(0, 34, 1f)); durationLabel = timeLabel("00:00"); seekRow.addView(durationLabel)
         controls.addView(seekRow)
+
+        thumbnailScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = false; setPadding(dp(1), dp(4), dp(1), dp(2))
+        }
+        thumbnailRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        thumbnailScroll.addView(thumbnailRow, HorizontalScrollView.LayoutParams(-2, -2))
+        val thumbParams = LinearLayout.LayoutParams(-1, -2)
+        thumbParams.topMargin = dp(3)
+        controls.addView(thumbnailScroll, thumbParams)
+        rebuildThumbnailCards()
+
         val controlsParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
-        controlsParams.bottomMargin = dp(56)
+        controlsParams.bottomMargin = dp(12)
+        controlsParams.leftMargin = dp(6); controlsParams.rightMargin = dp(6)
         root.addView(controls, controlsParams)
         controls.setOnClickListener { showControls() }
+    }
+
+    private fun isLandscape(): Boolean = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+    private fun rebuildThumbnailCards() {
+        if (!::thumbnailRow.isInitialized) return
+        thumbnailRow.removeAllViews(); thumbnailCards.clear(); thumbnailImages.clear()
+        val uris = thumbnailUris.ifEmpty { listOfNotNull(videoUri?.toString()) }
+        uris.forEachIndexed { index, raw ->
+            val card = FrameLayout(this).apply {
+                background = thumbnailBorder(index == (controller?.currentMediaItemIndex ?: 0))
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                isClickable = true; isFocusable = true
+                contentDescription = "Play ${intent.getStringArrayListExtra(EXTRA_QUEUE_TITLES)?.getOrNull(index) ?: Uri.parse(raw).lastPathSegment ?: "video"}"
+                setOnClickListener {
+                    controller?.let { player -> if (index in 0 until player.mediaItemCount) { player.seekTo(index, 0L); player.play(); showControls() } }
+                }
+            }
+            val image = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(Color.rgb(18, 28, 34))
+                contentDescription = "Video thumbnail ${index + 1}"
+            }
+            card.addView(image, FrameLayout.LayoutParams(-1, -1))
+            val title = TextView(this).apply {
+                text = intent.getStringArrayListExtra(EXTRA_QUEUE_TITLES)?.getOrNull(index)
+                    ?: Uri.parse(raw).lastPathSegment?.take(22) ?: "Video ${index + 1}"
+                textSize = 9f; setTextColor(Color.WHITE); maxLines = 1
+                setPadding(dp(4), dp(2), dp(4), dp(2))
+                setBackgroundColor(Color.argb(190, 0, 0, 0))
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val titleParams = FrameLayout.LayoutParams(-1, dp(18), Gravity.BOTTOM)
+            card.addView(title, titleParams)
+            val itemParams = LinearLayout.LayoutParams(dp(if (isLandscape()) 76 else 150), dp(if (isLandscape()) 44 else 84))
+            itemParams.marginEnd = dp(7)
+            thumbnailRow.addView(card, itemParams)
+            thumbnailCards.add(card); thumbnailImages.add(image)
+        }
+    }
+
+    private fun thumbnailBorder(selected: Boolean) = GradientDrawable().apply {
+        setColor(Color.rgb(12, 20, 27)); cornerRadius = dp(7).toFloat()
+        setStroke(dp(if (selected) 3 else 1), if (selected) Color.rgb(255, 45, 142) else Color.rgb(100, 130, 145))
+    }
+
+    private fun loadQueueThumbnails() {
+        rebuildThumbnailCards()
+        val uris = thumbnailUris.ifEmpty { listOfNotNull(videoUri?.toString()) }
+        Thread({
+            uris.forEachIndexed { index, raw ->
+                var bitmap: Bitmap? = null
+                try {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(this, Uri.parse(raw))
+                        bitmap = retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    } finally { retriever.release() }
+                } catch (e: Exception) {
+                    android.util.Log.w("NiceMultimediaVideo", "Thumbnail unavailable for queue item $index", e)
+                }
+                val frame = bitmap
+                if (frame != null) runOnUiThread {
+                    if (!isFinishing && index < thumbnailImages.size) thumbnailImages[index].setImageBitmap(frame)
+                    else frame.recycle()
+                }
+            }
+        }, "VideoThumbnailLoader").start()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::thumbnailRow.isInitialized) loadQueueThumbnails()
     }
 
     // Match the app's existing dark-teal / aqua palette; controls should look native to the GUI,
@@ -514,7 +618,7 @@ class NativeVideoPlayerActivity : Activity() {
                 val current = controller ?: return
                 current.volume = value / 100f
                 volumeMuted = value == 0
-                volumeButton.text = if (volumeMuted) "🔇" else "🔊"
+                volumeButton.text = if (volumeMuted) "🔇\nVolume" else "🔊\nVolume"
                 label.text = if (volumeMuted) "Volume: muted" else "Volume: $value%"
             }
             override fun onStopTrackingTouch(sb: SeekBar) {}
@@ -523,13 +627,13 @@ class NativeVideoPlayerActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
                 controller?.volume = 0f
                 volumeMuted = true
-                volumeButton.text = "🔇"
+                volumeButton.text = "🔇\nVolume"
                 slider.progress = 0
                 label.text = "Volume: muted"
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (slider.progress > 0) volumeMuted = false
-                volumeButton.text = if (volumeMuted) "🔇" else "🔊"
+                volumeButton.text = if (volumeMuted) "🔇\nVolume" else "🔊\nVolume"
                 dialog.dismiss()
                 showControls()
             }
@@ -552,7 +656,7 @@ class NativeVideoPlayerActivity : Activity() {
             Toast.makeText(this, "Could not share video: ${e.message ?: "unknown error"}", Toast.LENGTH_LONG).show()
         }
     }
-    private fun toggleFit() { fitMode = (fitMode + 1) % 3; playerView.resizeMode = when (fitMode) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT }; fitButton.text = when (fitMode) { 1 -> "Zoom"; 2 -> "Fill"; else -> "Fit" }; showControls() }
+    private fun toggleFit() { fitMode = (fitMode + 1) % 3; playerView.resizeMode = when (fitMode) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT }; fitButton.text = when (fitMode) { 1 -> "⛶\nZoom"; 2 -> "⛶\nFill"; else -> "⛶\nDisplay" }; showControls() }
     private fun toggleOrientation() { requestedOrientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE; showControls() }
     private fun showSpeedPicker() {
         val values = arrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
