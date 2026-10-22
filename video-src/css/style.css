@@ -1074,3 +1074,57 @@ body.folders-view #player-screen .video-library-toolbar .library-tabs { flex:1 1
   #media-stage #video-overlay-controls .video-overlay-utility button { height: 49px !important; min-height: 49px !important; font-size: 17px !important; }
   #media-stage #video-overlay-controls .video-overlay-utility button::after { font-size: 8px !important; }
 }
+
+
+/* High-contrast video controls: keep buttons readable over bright or changing footage. */
+#media-stage #video-overlay-controls .video-overlay-transport button,
+#media-stage #video-overlay-controls .video-overlay-utility button {
+  background: rgba(7, 15, 27, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.48) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 9px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255,255,255,0.09) !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.8) !important;
+  backdrop-filter: blur(8px) saturate(125%) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(125%) !important;
+}
+#media-stage #video-overlay-controls .video-overlay-transport #video-overlay-play {
+  background: rgba(0, 119, 105, 0.97) !important;
+  border: 1px solid #8bfff0 !important;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.5), 0 0 0 1px rgba(0,255,220,0.18) !important;
+}
+#media-stage #video-overlay-controls .video-overlay-transport button.video-seek-jump {
+  padding: 4px !important;
+}
+#media-stage #video-overlay-controls .video-seek-jump-icon {
+  display: block !important;
+  width: clamp(29px, 8vw, 38px) !important;
+  height: clamp(29px, 8vw, 38px) !important;
+  overflow: visible !important;
+  fill: none !important;
+  stroke: #ffffff !important;
+  stroke-width: 3.4 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.75)) !important;
+}
+#media-stage #video-overlay-controls .video-seek-jump-icon .video-seek-jump-triangle {
+  fill: #ffffff !important;
+  stroke: #ffffff !important;
+  stroke-width: 1.5 !important;
+}
+#media-stage #video-overlay-controls .video-overlay-utility button::after {
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.85) !important;
+}
+@media (orientation: landscape) {
+  #media-stage #video-overlay-controls .video-seek-jump-icon {
+    width: 27px !important;
+    height: 27px !important;
+  }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  #media-stage #video-overlay-controls .video-seek-jump-icon {
+    width: 27px !important;
+    height: 27px !important;
+  }
+}
