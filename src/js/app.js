@@ -1,3 +1,37 @@
+
+// Keep the WebView layout tied to the currently visible screen area.
+// Android WebView can report a different initial viewport before its first layout pass.
+(function installStableViewport() {
+  const root = document.documentElement;
+  let lastHeight = 0;
+  let scheduled = false;
+  const update = () => {
+    scheduled = false;
+    const viewport = window.visualViewport;
+    const height = Math.round((viewport && viewport.height) || window.innerHeight || root.clientHeight);
+    if (!height || Math.abs(height - lastHeight) < 2) return;
+    lastHeight = height;
+    root.style.setProperty('--stable-app-height', height + 'px');
+    root.style.setProperty('--stable-app-width', Math.round((viewport && viewport.width) || window.innerWidth) + 'px');
+  };
+  const schedule = () => {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(update);
+  };
+  window.addEventListener('resize', schedule, { passive: true });
+  window.addEventListener('orientationchange', () => { schedule(); setTimeout(schedule, 180); setTimeout(schedule, 500); }, { passive: true });
+  window.addEventListener('pageshow', schedule);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { schedule(); setTimeout(schedule, 120); } });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', schedule, { passive: true });
+    window.visualViewport.addEventListener('scroll', schedule, { passive: true });
+  }
+  schedule();
+  document.addEventListener('DOMContentLoaded', schedule, { once: true });
+  setTimeout(schedule, 80);
+  setTimeout(schedule, 350);
+})();
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { ScreenOrientation } from '@capacitor/screen-orientation';
