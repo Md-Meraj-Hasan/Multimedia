@@ -1074,3 +1074,40 @@ body.folders-view #player-screen .video-library-toolbar .library-tabs { flex:1 1
   #media-stage #video-overlay-controls .video-overlay-utility button { height: 49px !important; min-height: 49px !important; font-size: 17px !important; }
   #media-stage #video-overlay-controls .video-overlay-utility button::after { font-size: 8px !important; }
 }
+
+/* Stable Android WebView viewport and legible text across device sizes. */
+html, body { height:100%; min-height:0; }
+body { height:var(--stable-app-height, 100dvh) !important; min-height:0 !important; overflow:hidden; }
+.app-shell {
+  height:var(--stable-app-height, 100dvh) !important;
+  min-height:0 !important;
+  max-height:var(--stable-app-height, 100dvh);
+  overflow:hidden !important;
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+main { flex:1 1 auto; min-height:0; overflow:hidden; }
+.screen { min-height:0; }
+.welcome-screen { min-height:0; flex:1 1 auto; padding:clamp(16px,4vh,42px) 0; }
+.welcome-content h1 { font-size:clamp(32px,8vw,46px); }
+.hero-description { font-size:clamp(14px,3.8vw,17px); line-height:1.55; }
+.choice-copy strong { font-size:clamp(15px,4vw,18px); }
+.choice-copy small { font-size:clamp(12px,3.3vw,14px); }
+.eyebrow, .brand-copy .eyebrow { font-size:clamp(10px,2.8vw,12px); }
+.primary-button { font-size:clamp(14px,3.8vw,16px); min-height:48px; }
+.section-heading h2 { font-size:clamp(25px,6.8vw,32px); }
+.section-heading>p:last-child { font-size:clamp(13px,3.5vw,15px); }
+.track-details h3 { font-size:clamp(17px,4.5vw,20px); }
+.track-details p, .time-row { font-size:clamp(11px,3vw,13px); }
+.playlist-header h3 { font-size:clamp(19px,5vw,22px); }
+.playlist-name { font-size:clamp(13px,3.6vw,16px); }
+.playlist-meta { font-size:clamp(11px,3vw,13px); }
+.bottom-nav-item small { font-size:clamp(11px,3vw,13px); }
+@media(max-height:700px) {
+  .welcome-screen { padding-top:10px; padding-bottom:10px; }
+  .hero-icon { width:58px; height:58px; margin-bottom:12px; }
+  .hero-description { margin:10px auto 14px; }
+  .choice-stack { gap:8px; }
+  .choice-card { padding:11px 12px; }
+  .privacy-note { margin-top:10px; }
+}
