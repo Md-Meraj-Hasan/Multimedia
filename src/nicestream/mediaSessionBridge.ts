@@ -43,7 +43,7 @@ export function syncMediaMetadata(
       return;
     }
 
-    const fallbackIcon = `${window.location.origin}/icon.svg`;
+    const fallbackIcon = new URL('./stream-icon.svg', window.location.href).toString();
     const artworkList: MediaImage[] = [];
     if (track.artworkUrl) {
       artworkList.push(
