@@ -61,6 +61,8 @@ if (shareAppButton) { shareAppButton.setAttribute('aria-label','Share selected a
 const videoFrameBridge = document.getElementById('videoPlayerFrame');
 const VideoPermissionBridge = registerPlugin('MediaPermission');
 const VideoScannerBridge = registerPlugin('MediaLibraryScanner');
+const NiceStreamAudioBridge = Capacitor.isNativePlatform() ? registerPlugin('NiceStreamAudio') : null;
+window.__niceStreamNativeAudio = NiceStreamAudioBridge;
 window.addEventListener('message', async (event) => {
   if (!videoFrameBridge || event.source !== videoFrameBridge.contentWindow) return;
   const message = event.data;
