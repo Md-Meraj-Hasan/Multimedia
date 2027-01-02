@@ -824,7 +824,7 @@ export default function NiceStreamApp() {
       className={`flex flex-col ${
         phonePreview
           ? 'h-[812px] w-full max-w-[392px] rounded-[32px] border border-slate-300 dark:border-[#2a2a38] shadow-2xl overflow-hidden'
-          : 'min-h-screen w-full'
+          : 'h-full min-h-0 w-full overflow-hidden'
       } ${isDark ? 'bg-[#0d0d12] text-[#f1f3f7]' : 'bg-[#f8fafc] text-[#0f172a]'}`}
     >
       {/* Hidden real HTML5 Audio Engine + Next-track Preloader */}
@@ -982,7 +982,7 @@ export default function NiceStreamApp() {
 
       {/* Main Content */}
       <main
-        className={`flex-1 overflow-y-auto ${
+        className={`min-h-0 flex-1 overflow-y-auto ${
           phonePreview
             ? 'px-3 pt-3 pb-4'
             : `max-w-[1280px] w-full mx-auto px-4 sm:px-6 pt-5 ${
