@@ -283,3 +283,30 @@ h2 { font-size:clamp(18px, 4.7vw, 22px); }
   #pages { padding-bottom:calc(104px + env(safe-area-inset-bottom)); }
   .bottom { bottom:0 !important; }
 }
+
+
+/* NiceStream is isolated in its own React document so its Tailwind styles and
+   online audio session cannot disturb the offline local audio/video screens. */
+.stream-embed-page {
+  padding: 0 !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  flex: 1 1 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background: #111318;
+}
+.stream-player-embed {
+  display: block;
+  flex: 1 1 0;
+  width: 100%;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  border: 0;
+  border-radius: 0;
+  background: #111318;
+  overflow: hidden;
+}
