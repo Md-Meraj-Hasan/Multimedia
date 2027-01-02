@@ -15,10 +15,15 @@ html, body, #nicestream-root {
 }
 body { overscroll-behavior: none; }
 #nicestream-root {
-  height: 100dvh;
+  height: 100%;
   min-height: 0;
   overflow: hidden;
   background: #111318;
 }
 #nicestream-root > div { min-height: 0; }
 button, input { font: inherit; }
+
+/* The embedded NiceStream document must stay inside the iframe's measured box. */
+html, body, #nicestream-root { width:100%; height:100%; min-height:0; max-height:100%; }
+#nicestream-root { display:flex; flex-direction:column; overflow:hidden; }
+#nicestream-root > div { width:100%; height:100%; min-height:0; max-height:100%; overflow:hidden; }
