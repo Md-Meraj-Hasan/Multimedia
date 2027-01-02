@@ -206,10 +206,10 @@ const launcherIcon = `<?xml version="1.0" encoding="utf-8"?>
 `;
 fs.writeFileSync(path.join(drawableRoot, 'ic_launcher.xml'), launcherIcon);
 xml = fs.readFileSync(manifest, 'utf8');
-xml = xml.replace(/<application\\b([^>]*)>/, (match, attrs) => {
+xml = xml.replace(/<application\b([^>]*)>/, (match, attrs) => {
   let next = attrs
-    .replace(/\\s+android:icon="[^"]*"/, '')
-    .replace(/\\s+android:roundIcon="[^"]*"/, '');
+    .replace(/\s+android:icon="[^"]*"/, '')
+    .replace(/\s+android:roundIcon="[^"]*"/, '');
   return `<application${next} android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher">`;
 });
 if (!xml.includes('android:icon="@drawable/ic_launcher"')) {
