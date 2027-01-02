@@ -8,6 +8,7 @@ on:
       - main
       - master
       - integrate-nicestream
+      - fix/stream-safe-area-launcher-icon
 
 permissions:
   contents: read
@@ -103,6 +104,17 @@ jobs:
 
       - name: Enable internet permission for NiceStream and Download
         run: node scripts/strip-internet-permission.cjs
+
+      - name: Verify scalable launcher icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          ICON="android/app/src/main/res/drawable/ic_launcher.xml"
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          test -s "$ICON"
+          grep -q 'android:icon="@drawable/ic_launcher"' "$MANIFEST"
+          grep -q 'android:roundIcon="@drawable/ic_launcher"' "$MANIFEST"
+          echo "Scalable launcher icon and manifest references verified."
 
       - name: Sync Capacitor assets
         run: npx cap sync android
