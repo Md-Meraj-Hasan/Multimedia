@@ -310,3 +310,14 @@ h2 { font-size:clamp(18px, 4.7vw, 22px); }
   background: #111318;
   overflow: hidden;
 }
+
+body.stream-mode #pages {
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+body.stream-mode .mini { display: none !important; }
+body.stream-mode .stream-embed-page.page.active {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+}
