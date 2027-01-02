@@ -1,5 +1,5 @@
 
-name: Build Offline Android APK
+name: Build Meraj Media Android APK
 
 on:
   workflow_dispatch:
@@ -100,13 +100,13 @@ jobs:
       - name: Integrate native media permissions and scanner
         run: node scripts/integrate-native-media.cjs
 
-      - name: Block internet permission
+      - name: Enable internet permission for NiceStream and Download
         run: node scripts/strip-internet-permission.cjs
 
       - name: Sync Capacitor assets
         run: npx cap sync android
 
-      - name: Re-apply internet permission block
+      - name: Verify internet permission remains enabled
         run: node scripts/strip-internet-permission.cjs
 
       - name: Verify Capacitor copied web assets
@@ -124,8 +124,15 @@ jobs:
             exit 1
           fi
 
-          if ! grep -q 'tools:node="remove"' "$MANIFEST"; then
-            echo "ERROR: INTERNET permission removal rule is missing."
+
+          if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+            echo "ERROR: INTERNET permission is missing for NiceStream and Download."
+            cat "$MANIFEST"
+            exit 1
+          fi
+
+          if grep -q 'android.permission.INTERNET.*tools:node="remove"' "$MANIFEST"; then
+            echo "ERROR: INTERNET permission is still being removed."
             cat "$MANIFEST"
             exit 1
           fi
@@ -148,7 +155,7 @@ jobs:
             exit 1
           fi
 
-          echo "Internet permission block plus audio/video permissions verified."
+          echo "INTERNET plus audio/video permissions verified."
 
       - name: Build debug APK
         working-directory: android
