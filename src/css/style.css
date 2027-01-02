@@ -321,3 +321,63 @@ body.stream-mode .stream-embed-page.page.active {
   min-height: 0 !important;
   max-height: 100% !important;
 }
+
+
+/* Android edge-to-edge safe area: keep the app header below the status bar,
+   and keep every embedded page above the app's bottom navigation + gesture bar. */
+html, body { width:100%; height:100%; min-height:0; overflow:hidden; }
+body { padding:0 !important; }
+.app {
+  height:var(--stable-app-height, 100dvh) !important;
+  min-height:0 !important;
+  max-height:var(--stable-app-height, 100dvh) !important;
+  padding-top:env(safe-area-inset-top, 0px) !important;
+  padding-bottom:0 !important;
+  overflow:hidden !important;
+}
+.top { flex:0 0 68px !important; min-height:68px; }
+#pages {
+  flex:1 1 0 !important;
+  min-height:0 !important;
+  height:auto !important;
+  overflow:hidden !important;
+  padding-top:10px !important;
+  padding-bottom:calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+}
+.page.active { min-height:0 !important; min-width:0; }
+.bottom {
+  bottom:0 !important;
+  min-height:58px;
+  padding-top:8px !important;
+  padding-bottom:calc(9px + env(safe-area-inset-bottom, 0px)) !important;
+  z-index:40 !important;
+}
+.mini { bottom:calc(68px + env(safe-area-inset-bottom, 0px)) !important; }
+.toast { bottom:calc(132px + env(safe-area-inset-bottom, 0px)) !important; }
+
+/* NiceStream remains a dedicated section but never extends behind system or app bars. */
+body.stream-mode #pages {
+  padding-top:0 !important;
+  padding-bottom:calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+  overflow:hidden !important;
+}
+body.stream-mode .stream-embed-page.page.active {
+  flex:1 1 0 !important;
+  height:100% !important;
+  min-height:0 !important;
+  max-height:100% !important;
+  overflow:hidden !important;
+}
+.stream-player-embed {
+  display:block !important;
+  flex:1 1 0 !important;
+  width:100% !important;
+  height:100% !important;
+  min-height:0 !important;
+  max-height:100% !important;
+}
+@media (min-width:600px) {
+  .app { padding-top:0 !important; }
+  #pages { padding-bottom:68px !important; }
+  .bottom { bottom:0 !important; }
+}

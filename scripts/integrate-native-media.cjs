@@ -187,4 +187,34 @@ if (!xml.includes('NiceStreamPlaybackService')) {
 }
 fs.writeFileSync(manifest, xml);
 
+// Use a scalable Android VectorDrawable for the launcher icon instead of
+// Capacitor's small raster placeholder. Vector assets stay crisp at every density.
+const drawableRoot = path.join(appRoot, 'src', 'main', 'res', 'drawable');
+fs.mkdirSync(drawableRoot, { recursive: true });
+const launcherIcon = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#10101C" android:pathData="M0,0h108v108h-108z" />
+    <path android:fillColor="#29213D" android:pathData="M18,18h72a12,12 0,0 1,12 12v48a12,12 0,0 1,-12 12h-72a12,12 0,0 1,-12 -12v-48a12,12 0,0 1,12 -12z" />
+    <path android:strokeColor="#D69AFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M28,76V32L54,65L80,32V76" />
+    <path android:fillColor="#8C5CE8" android:pathData="M74,18h8v28h-8z" />
+    <path android:fillColor="#8C5CE8" android:pathData="M67,45a9,7 0,1 0,18 0a9,7 0,1 0,-18 0" />
+</vector>
+`;
+fs.writeFileSync(path.join(drawableRoot, 'ic_launcher.xml'), launcherIcon);
+xml = fs.readFileSync(manifest, 'utf8');
+xml = xml.replace(/<application\b([^>]*)>/, (match, attrs) => {
+  let next = attrs
+    .replace(/\s+android:icon="[^"]*"/, '')
+    .replace(/\s+android:roundIcon="[^"]*"/, '');
+  return `<application${next} android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher">`;
+});
+if (!xml.includes('android:icon="@drawable/ic_launcher"')) {
+  throw new Error('Could not assign the vector launcher icon in AndroidManifest.xml');
+}
+fs.writeFileSync(manifest, xml);
+
 console.log(`Native Media3 audio service/plugin and direct-URI video activity copied and registered in ${mainActivity}; media permissions and ExoPlayer/session/UI dependencies configured.`);
