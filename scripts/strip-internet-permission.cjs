@@ -1,25 +1,38 @@
 const fs = require("fs");
 const path = require("path");
 const manifest = path.join(process.cwd(), "android", "app", "src", "main", "AndroidManifest.xml");
+
 if (!fs.existsSync(manifest)) {
   console.error("AndroidManifest.xml not found:", manifest);
   process.exit(1);
 }
+
 let xml = fs.readFileSync(manifest, "utf8");
-// Remove any direct INTERNET permission line. We intentionally ship no networking permission.
-xml = xml.replace(/^\s*<uses-permission\b[^>]*android:name=["']android\.permission\.INTERNET["'][^>]*\/>\s*\r?\n?/gm, "");
-// Add an explicit manifest-merger removal marker so library manifests cannot re-add INTERNET.
-if (!xml.includes('tools:node="remove"') || !xml.includes('android.permission.INTERNET')) {
-  xml = xml.replace(/<manifest\b([^>]*)>/, (match, attrs) => {
-    let nextAttrs = attrs;
-    if (!/xmlns:tools=/.test(nextAttrs)) nextAttrs += ' xmlns:tools="http://schemas.android.com/tools"';
-    return `<manifest${nextAttrs}>`;
-  });
-  xml = xml.replace(/(<manifest\b[^>]*>)/, '$1\n    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />');
+
+// NiceStream uses Audius and Internet Archive; Download also needs network access.
+// INTERNET is an install-time app permission, so it cannot be scoped to one screen.
+// Keep network calls inside the Stream and Download features only.
+xml = xml.replace(
+  /^\s*<uses-permission\b(?=[^>]*android:name=["']android\.permission\.INTERNET["'])[^>]*tools:node=["']remove["'][^>]*\/?>\s*\r?\n?/gm,
+  ""
+);
+
+if (!/<uses-permission\b(?=[^>]*android:name=["']android\.permission\.INTERNET["'])[^>]*\/?>/m.test(xml)) {
+  xml = xml.replace(
+    /<manifest\b[^>]*>/,
+    (opening) => opening + '\n    <uses-permission android:name="android.permission.INTERNET" />'
+  );
 }
+
 fs.writeFileSync(manifest, xml);
-if (!xml.includes('android.permission.INTERNET" tools:node="remove"')) {
-  console.error("Could not enforce removal of INTERNET permission.");
+
+if (!/<uses-permission\b(?=[^>]*android:name=["']android\.permission\.INTERNET["'])[^>]*\/?>/m.test(xml)) {
+  console.error("Could not enable INTERNET permission.");
   process.exit(1);
 }
-console.log("Network permission blocked: INTERNET is removed via Android manifest merger.");
+if (/android\.permission\.INTERNET["'][^>]*tools:node=["']remove["']/.test(xml)) {
+  console.error("An INTERNET permission removal rule is still present.");
+  process.exit(1);
+}
+
+console.log("INTERNET permission enabled for NiceStream and Download.");

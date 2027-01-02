@@ -5,7 +5,7 @@ const roots = process.argv.slice(2);
 if (!roots.length) roots.push('dist');
 let failed = false;
 for (const root of roots) {
-  const htmlFiles = ['index.html', 'video-player.html'];
+  const htmlFiles = ['index.html', 'video-player.html', 'stream.html'];
   for (const htmlName of htmlFiles) {
     const indexPath = path.join(root, htmlName);
     if (!fs.existsSync(indexPath)) {
