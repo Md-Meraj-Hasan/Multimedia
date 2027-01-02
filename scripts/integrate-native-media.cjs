@@ -147,7 +147,7 @@ ensureKotlinGradlePlugin();
 const appGradle = path.join(appRoot, 'build.gradle');
 let gradleText = fs.readFileSync(appGradle, 'utf8');
 if (!gradleText.includes('androidx.media:media:')) {
-  gradleText = gradleText.replace(/dependencies\\s*\\{/, match => `${match}
+  gradleText = gradleText.replace(/dependencies\s*\{/, match => `${match}
     implementation 'androidx.media:media:1.7.0'`);
   fs.writeFileSync(appGradle, gradleText);
 }
@@ -183,7 +183,7 @@ if (!xml.includes('MerajPlaybackService')) {
   xml = xml.replace(/<application\b[^>]*>/, match => `${match}\n        <service android:name=".MerajPlaybackService" android:foregroundServiceType="mediaPlayback" android:exported="true">\n            <intent-filter>\n                <action android:name="androidx.media3.session.MediaSessionService" />\n            </intent-filter>\n        </service>`);
 }
 if (!xml.includes('NiceStreamPlaybackService')) {
-  xml = xml.replace(/<application\\b[^>]*>/, match => `${match}
+  xml = xml.replace(/<application\b[^>]*>/, match => `${match}
         <service android:name=".NiceStreamPlaybackService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />`);
 }
 fs.writeFileSync(manifest, xml);
