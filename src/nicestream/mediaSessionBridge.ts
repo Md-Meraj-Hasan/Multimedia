@@ -26,8 +26,13 @@ function getNativeBridge(): NativeAudioBridge | null {
   if (typeof window === 'undefined') return null;
   const win = window as unknown as {
     Capacitor?: { Plugins?: { NiceStreamAudio?: NativeAudioBridge } };
+    __niceStreamNativeAudio?: NativeAudioBridge | null;
+    parent?: { __niceStreamNativeAudio?: NativeAudioBridge | null };
   };
-  return win.Capacitor?.Plugins?.NiceStreamAudio ?? null;
+  return win.Capacitor?.Plugins?.NiceStreamAudio ??
+    win.__niceStreamNativeAudio ??
+    win.parent?.__niceStreamNativeAudio ??
+    null;
 }
 
 export function syncMediaMetadata(
