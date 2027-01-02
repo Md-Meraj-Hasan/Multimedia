@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -425,7 +426,7 @@ class NativeVideoPlayerActivity : Activity() {
             clipToPadding = false; setPadding(dp(1), dp(4), dp(1), dp(2))
         }
         thumbnailRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        thumbnailScroll.addView(thumbnailRow, FrameLayout.LayoutParams(-2, -2))
+        thumbnailScroll.addView(thumbnailRow, ViewGroup.LayoutParams(-2, -2))
         val thumbParams = LinearLayout.LayoutParams(-1, -2)
         thumbParams.topMargin = dp(3)
         controls.addView(thumbnailScroll, thumbParams)
